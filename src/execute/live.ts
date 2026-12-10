@@ -1,23 +1,11 @@
 import type { OnlinePumpSdk as OnlinePump } from "@pump-fun/pump-sdk";
-import type { OnlinePumpAmmSdk as OnlineAmm } from "@pump-fun/pump-swap-sdk";
-import {
-  ComputeBudgetProgram,
-  Connection,
-  Keypair,
-  PublicKey,
-  TransactionMessage,
-  VersionedTransaction,
-  type TransactionInstruction,
-} from "@solana/web3.js";
-import BN from "bn.js";
-import { pumpSdk, pumpSwapSdk } from "../chain/sdk";
+import { Connection, Keypair, PublicKey, type TransactionInstruction } from "@solana/web3.js";
+import { pumpSdk } from "../chain/sdk";
 import { RISK } from "../risk/budget";
+import { buildBuy, buildSell } from "../trade/build";
+import { compile } from "../trade/unsigned";
 import type { Coin, Fill, Position, Side } from "../types";
 import type { Executor } from "./types";
-
-const { OnlinePumpSdk, PUMP_SDK, canonicalPumpPoolPda, getBuyTokenAmountFromSolAmount, getSellSolAmountFromTokenAmount } =
-  pumpSdk;
-const { OnlinePumpAmmSdk, PUMP_AMM_SDK } = pumpSwapSdk;
 
 /** A transaction that was sent but could not be confirmed either way. */
 export class UnconfirmedError extends Error {
@@ -32,14 +20,12 @@ export class UnconfirmedError extends Error {
  */
 export class LiveExecutor implements Executor {
   private readonly pump: OnlinePump;
-  private readonly amm: OnlineAmm;
 
   constructor(
     private readonly connection: Connection,
     private readonly signer: Keypair,
   ) {
-    this.pump = new OnlinePumpSdk(connection);
-    this.amm = new OnlinePumpAmmSdk(connection);
+    this.pump = new pumpSdk.OnlinePumpSdk(connection);
   }
 
   async balance() {
@@ -49,69 +35,14 @@ export class LiveExecutor implements Executor {
 
   async buy(coin: Coin, lamports: bigint): Promise<Fill> {
     const mint = new PublicKey(coin.mint);
-    const user = this.signer.publicKey;
-    const tokenProgram = await this.tokenProgram(mint);
-    const [global, feeConfig, state] = await Promise.all([
-      this.pump.fetchGlobal(),
-      this.pump.fetchFeeConfig(),
-      this.pump.fetchBuyState(mint, user, tokenProgram),
-    ]);
-
-    // size the order so that the slippage ceiling is still within the budget
-    const spend = new BN(((lamports * 100n) / BigInt(100 + RISK.maxSlippagePercent)).toString());
-    const amount = getBuyTokenAmountFromSolAmount({
-      global,
-      feeConfig,
-      mintSupply: state.bondingCurve.tokenTotalSupply,
-      bondingCurve: state.bondingCurve,
-      amount: spend,
-      quoteMint: state.quoteMint,
-    });
-    const instructions = await PUMP_SDK.buyV2Instructions({
-      global,
-      ...state,
-      mint,
-      user,
-      amount,
-      quoteAmount: spend,
-      slippage: RISK.maxSlippagePercent,
-      tokenProgram,
-    });
-    return this.send("buy", coin.mint, instructions);
+    const order = await buildBuy(this.connection, this.signer.publicKey, mint, lamports, RISK.maxSlippagePercent);
+    return this.send("buy", coin.mint, order.instructions);
   }
 
-  async sell(position: Position, coin: Coin): Promise<Fill> {
+  async sell(position: Position): Promise<Fill> {
     const mint = new PublicKey(position.mint);
-    const user = this.signer.publicKey;
-    const tokenProgram = await this.tokenProgram(mint);
-    const amount = new BN(position.tokens.toString());
-    const state = await this.pump.fetchSellState(mint, user, tokenProgram);
-
-    if (state.bondingCurve.complete) {
-      const swap = await this.amm.swapSolanaState(canonicalPumpPoolPda(mint), user);
-      const instructions = await PUMP_AMM_SDK.sellBaseInput(swap, amount, RISK.maxSlippagePercent);
-      return this.send("sell", position.mint, instructions);
-    }
-
-    const [global, feeConfig] = await Promise.all([this.pump.fetchGlobal(), this.pump.fetchFeeConfig()]);
-    const quoteAmount = getSellSolAmountFromTokenAmount({
-      global,
-      feeConfig,
-      mintSupply: state.bondingCurve.tokenTotalSupply,
-      bondingCurve: state.bondingCurve,
-      amount,
-    });
-    const instructions = await PUMP_SDK.sellV2Instructions({
-      global,
-      ...state,
-      mint,
-      user,
-      amount,
-      quoteAmount,
-      slippage: RISK.maxSlippagePercent,
-      tokenProgram,
-    });
-    return this.send("sell", position.mint, instructions);
+    const order = await buildSell(this.connection, this.signer.publicKey, mint, position.tokens, RISK.maxSlippagePercent);
+    return this.send("sell", position.mint, order.instructions);
   }
 
   async refresh(coin: Coin) {
@@ -122,25 +53,9 @@ export class LiveExecutor implements Executor {
     coin.virtualTokenReserves = BigInt(curve.virtualTokenReserves.toString());
   }
 
-  private async tokenProgram(mint: PublicKey) {
-    const account = await this.connection.getAccountInfo(mint);
-    if (!account) throw new Error(`mint ${mint.toBase58()} not found`);
-    return account.owner;
-  }
-
   /** Simulates, sends once, confirms, then reads the real amounts off chain. */
   private async send(side: Side, mint: string, instructions: TransactionInstruction[]): Promise<Fill> {
-    const latest = await this.connection.getLatestBlockhash("confirmed");
-    const message = new TransactionMessage({
-      payerKey: this.signer.publicKey,
-      recentBlockhash: latest.blockhash,
-      instructions: [
-        ComputeBudgetProgram.setComputeUnitLimit({ units: 300_000 }),
-        ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 200_000 }),
-        ...instructions,
-      ],
-    }).compileToV0Message();
-    const transaction = new VersionedTransaction(message);
+    const { transaction, latest } = await compile(this.connection, this.signer.publicKey, instructions);
     transaction.sign([this.signer]);
 
     const simulation = await this.connection.simulateTransaction(transaction);
