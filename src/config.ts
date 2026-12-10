@@ -10,6 +10,9 @@ const schema = z.object({
   PILLY_LLM_API_KEY: z.preprocess(blank, z.string().optional()),
   PILLY_TRADING_KEY: z.preprocess(blank, z.string().optional()),
   PILLY_COMMIT_KEY: z.preprocess(blank, z.string().optional()),
+  PILLY_HOST: z.preprocess(blank, z.string().default("127.0.0.1")),
+  PILLY_PORT: z.preprocess(blank, z.coerce.number().int().min(1).max(65535).default(8787)),
+  PILLY_TRUST_PROXY: z.preprocess(blank, z.enum(["true", "false"]).default("false")),
   PILLY_JOURNAL: z.preprocess(blank, z.string().default("data/journal.jsonl")),
 });
 

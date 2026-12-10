@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pilly</title>
+    <link rel="icon" href="/pilly.png" />
+  </head>
+  <body>
+    <main>
+      <h1><img src="/pilly.png" alt="" width="64" height="64" /> Pilly</h1>
+      <p>Look up a pump.fun coin, ask about it and trade it from your own wallet. Pilly never asks for your private key or seed phrase.</p>
+      <p>Most new coins lose most of their value. Nothing here is financial advice.</p>
+
+      <h2>Coin</h2>
+      <p><input id="mint" size="48" placeholder="Mint address" autocomplete="off" /> <button id="load">Look up</button></p>
+      <pre id="report"></pre>
+
+      <h2>Ask Pilly</h2>
+      <p><input id="question" size="48" maxlength="1000" placeholder="What should I know about this coin?" /> <button id="ask">Ask</button></p>
+      <pre id="chat"></pre>
+
+      <h2>Trade</h2>
+      <p><button id="connect">Connect wallet</button> <span id="wallet"></span></p>
+      <p><label>SOL <input id="sol" type="number" value="0.05" min="0.001" step="0.01" /></label> <button id="buy">Buy</button></p>
+      <p><label>Percent <input id="percent" type="number" value="100" min="1" max="100" /></label> <button id="sell">Sell</button></p>
+      <p><label>Slippage % <input id="slippage" type="number" value="5" min="0.5" max="30" step="0.5" /></label></p>
+      <p id="status"></p>
+    </main>
+    <script src="/web3.js"></script>
+    <script src="/app.js"></script>
+  </body>
+</html>

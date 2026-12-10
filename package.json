@@ -11,6 +11,7 @@
   "scripts": {
     "start": "tsx src/cli.ts run",
     "watch": "tsx src/cli.ts watch",
+    "serve": "tsx src/cli.ts serve",
     "verify": "tsx src/cli.ts verify",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"

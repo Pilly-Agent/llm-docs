@@ -1,9 +1,10 @@
 import { existsSync } from "node:fs";
 import { PublicKey, Connection, Keypair } from "@solana/web3.js";
 import bs58 from "bs58";
-import { llm } from "./brain/llm";
+import { completions, llm } from "./brain/llm";
 import { subscribePump } from "./chain/feed";
 import { pumpSdk } from "./chain/sdk";
+import { createApp } from "./server/app";
 import { loadConfig } from "./config";
 import { LiveExecutor } from "./execute/live";
 import { PaperExecutor } from "./execute/paper";
@@ -50,7 +51,19 @@ async function main(command: string) {
     return;
   }
 
-  if (command !== "run") throw new Error("usage: cli.ts run | watch | verify");
+  if (command === "serve") {
+    subscribePump(connection, (event) => void book.apply(event));
+    setInterval(() => book.prune(now()), 60_000);
+    const complete = config.PILLY_LLM_URL && config.PILLY_LLM_MODEL ? completions(config) : null;
+    createApp({ connection, book, complete, trustProxy: config.PILLY_TRUST_PROXY === "true" }).listen(
+      config.PILLY_PORT,
+      config.PILLY_HOST,
+      () => log(`assistant on http://${config.PILLY_HOST}:${config.PILLY_PORT}${complete ? "" : " (no model: chat is off)"}`),
+    );
+    return;
+  }
+
+  if (command !== "run") throw new Error("usage: cli.ts run | watch | serve | verify");
 
   const live = config.PILLY_MODE === "live";
   if (!live && journal.read().some((e) => e.type === "fill" && e.signature)) {
