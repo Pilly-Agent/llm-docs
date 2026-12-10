@@ -19,3 +19,11 @@ Pilly records an `error` entry with the signature and will not buy that coin aga
 ## Does the public RPC endpoint work?
 
 It works for `watch` and paper mode, with gaps under load. Use a dedicated endpoint to trade.
+
+## Does Pilly hold my funds?
+
+No. The assistant builds a transaction and your wallet signs and sends it. Read what your wallet shows before approving. Never give anyone, including something claiming to be Pilly, your private key or seed phrase.
+
+## Why are some values "unknown"?
+
+Flow and holder counts need the coin to have been seen since launch. Holder shares need RPC calls that public endpoints often throttle. Pilly lists what it could not measure instead of guessing.

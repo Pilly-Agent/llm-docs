@@ -1,6 +1,6 @@
 # Architecture
 
-Pilly is one Node process. It subscribes to pump program logs over a websocket, keeps recently created coins in memory and writes everything it decides to an append-only journal.
+Pilly is one Node process, run either as the agent (`npm start`) or as the assistant (`npm run serve`). The agent subscribes to pump program logs over a websocket, keeps recently created coins in memory and writes everything it decides to an append-only journal.
 
 | Stage | Module | What it does |
 | --- | --- | --- |
@@ -14,6 +14,17 @@ Pilly is one Node process. It subscribes to pump program logs over a websocket, 
 | verify | `src/verify.ts` | re-check commitments against the chain |
 
 The whole sequence is joined in `src/pipeline.ts`.
+
+## Assistant
+
+| Part | Module | What it does |
+| --- | --- | --- |
+| report | `src/assist/report.ts` | facts about one coin, with what could not be measured |
+| chat | `src/assist/chat.ts` | answer a question using that report |
+| trade | `src/trade/build.ts`, `src/trade/unsigned.ts` | buy and sell instructions, shared with the agent |
+| server | `src/server/app.ts`, `web/` | HTTP API, rate limits and the web page |
+
+The assistant holds no key. It returns unsigned transactions that only the user's wallet can sign. The agent's wallet and the users' wallets are unrelated.
 
 ## Untrusted input
 
