@@ -21,9 +21,9 @@ export function evaluateRules(f: Features): RuleResult[] {
   const rule = (id: string, pass: boolean, detail: string): RuleResult => ({ id, pass, detail });
 
   return [
-    rule("sol_quoted", f.solQuoted, "coin is paired with SOL"),
-    rule("not_mayhem", !f.mayhemMode, "not a mayhem mode coin"),
-    rule("on_curve", !f.complete, "bonding curve still open"),
+    rule("sol_quoted", f.solQuoted, f.solQuoted ? "paired with SOL" : "not paired with SOL"),
+    rule("not_mayhem", !f.mayhemMode, f.mayhemMode ? "mayhem mode coin" : "not a mayhem mode coin"),
+    rule("on_curve", !f.complete, f.complete ? "bonding curve complete" : "bonding curve still open"),
     rule(
       "age",
       f.ageSeconds >= LIMITS.minAgeSeconds && f.ageSeconds <= LIMITS.maxAgeSeconds,
@@ -36,7 +36,7 @@ export function evaluateRules(f: Features): RuleResult[] {
       f.curveProgress >= LIMITS.minProgress && f.curveProgress <= LIMITS.maxProgress,
       `curve ${pct(f.curveProgress)}, window ${pct(LIMITS.minProgress)}-${pct(LIMITS.maxProgress)}`,
     ),
-    rule("creator_holding", !f.creatorSold, "creator has not sold"),
+    rule("creator_holding", !f.creatorSold, f.creatorSold ? "creator has sold" : "creator has not sold"),
     rule(
       "creator_share",
       f.creatorShare <= LIMITS.maxCreatorShare,
